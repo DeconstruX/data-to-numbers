@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据怎么变成数字 · DeconstruX</title>
+<meta name="description" content="从独热、TF-IDF、BPE，到 HOG、Canny、STFT 与 MFCC：把文字、图像和声音拆成模型真正吃进去的数字，并亲手拖动每一个中间步骤。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0d12'/%3E%3Crect x='7' y='7' width='7' height='7' fill='%23f2b544'/%3E%3Crect x='18' y='7' width='7' height='7' fill='%237dd3fc'/%3E%3Crect x='7' y='18' width='7' height='7' fill='%237dd3fc'/%3E%3Crect x='18' y='18' width='7' height='7' fill='%23f2b544'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#top"><span class="brand-mark">DX</span><span class="brand-slash">/</span><span class="brand-name">data-to-numbers</span></a>
+  <nav class="topnav" aria-label="章节">
+    <a href="#why">为什么</a>
+    <a href="#onehot">独热</a>
+    <a href="#tfidf">TF-IDF</a>
+    <a href="#bpe">分词</a>
+    <a href="#image">图像</a>
+    <a href="#audio">声音</a>
+    <a href="#tokens">Token</a>
+  </nav>
+  <a class="topbar-link" href="https://github.com/DeconstruX/data-to-numbers">GitHub</a>
+</header>
+
+<main id="top">
+
+  <!-- ───────────────────────── hero ───────────────────────── -->
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="kicker">DECONSTRUX · 表示系列</p>
+      <h1>数据怎么<br>变成数字</h1>
+      <p class="hero-sub">文字、图像、声音，最后都变成同一类东西：一串可以做乘加的数。</p>
+      <p class="hero-lede">
+        这里没有魔法。一个汉字被切成字节，一张图被切成像素，一段声音被切成采样点，
+        再用几种看得见的手工变换压实成向量。每一步都可以自己算一遍。
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-solid" href="#onehot">从一句话开始 →</a>
+        <a class="btn" href="#image">跳到图像</a>
+        <a class="btn" href="#audio">跳到声音</a>
+      </div>
+      <dl class="stats">
+        <div><dt>64×64 图像</dt><dd>4096<span> 个数</span></dd></div>
+        <div><dt>1 秒 8 kHz 声音</dt><dd>8000<span> 采样</span></dd></div>
+        <div><dt>HOG 方向桶</dt><dd>9</dd></div>
+        <div><dt>MFCC 系数</dt><dd>13</dd></div>
+      </dl>
+    </div>
+
+    <figure class="hero-figure">
+      <svg class="hero-flow" viewBox="0 0 560 400" role="img" aria-label="文字、图像、声音分别被切成 token、像素块、采样帧，再变成向量">
+        <defs>
+          <linearGradient id="flowFade" x1="0" x2="1">
+            <stop offset="0" stop-color="#f2b544" stop-opacity=".28"/>
+            <stop offset="1" stop-color="#7dd3fc" stop-opacity=".14"/>
+          </linearGradient>
+        </defs>
+        <g class="flow-row">
+          <text class="flow-label" x="16" y="60">文字</text>
+          <rect x="16" y="76" width="104" height="40" rx="8" class="flow-box"/>
+          <text class="flow-symbol" x="68" y="102">数 据</text>
+          <path d="M128 96 H176" class="flow-arrow"/>
+          <g class="flow-cells">
+            <rect x="184" y="80" width="22" height="32" rx="3"/><rect x="210" y="80" width="22" height="32" rx="3"/>
+            <rect x="236" y="80" width="22" height="32" rx="3"/><rect x="262" y="80" width="22" height="32" rx="3"/>
+          </g>
+          <text class="flow-note" x="184" y="130">token id</text>
+        </g>
+
+        <g class="flow-row">
+          <text class="flow-label" x="16" y="196">图像</text>
+          <rect x="16" y="212" width="104" height="84" rx="8" class="flow-box"/>
+          <text class="flow-symbol dim" x="68" y="260" font-size="11">像素网格</text>
+          <path d="M128 254 H176" class="flow-arrow"/>
+          <g class="flow-cells tall">
+            <rect x="184" y="216" width="22" height="76" rx="3"/><rect x="210" y="216" width="22" height="76" rx="3"/>
+            <rect x="236" y="216" width="22" height="76" rx="3"/><rect x="262" y="216" width="22" height="76" rx="3"/>
+          </g>
+          <text class="flow-note" x="184" y="312">8×8 块</text>
+        </g>
+
+        <g class="flow-row">
+          <text class="flow-label" x="16" y="352">声音</text>
+          <path d="M20 372 q 8 -18 16 0 t 16 0 t 16 0 t 16 0 t 16 0 t 16 0" class="flow-wave"/>
+          <path d="M128 372 H176" class="flow-arrow"/>
+          <g class="flow-cells">
+            <rect x="184" y="356" width="22" height="32" rx="3"/><rect x="210" y="356" width="22" height="32" rx="3"/>
+            <rect x="236" y="356" width="22" height="32" rx="3"/><rect x="262" y="356" width="22" height="32" rx="3"/>
+          </g>
+        </g>
+
+        <rect x="330" y="70" width="212" height="258" rx="16" fill="url(#flowFade)" class="flow-vector"/>
+        <text class="flow-label" x="436" y="96" text-anchor="middle">一个向量</text>
+        <g class="flow-vec">
+          <rect x="352" y="112" width="168" height="10" rx="3"/>
+          <rect x="352" y="132" width="168" height="10" rx="3"/>
+          <rect x="352" y="152" width="168" height="10" rx="3"/>
+          <rect x="352" y="172" width="168" height="10" rx="3"/>
+          <rect x="352" y="192" width="168" height="10" rx="3"/>
+          <rect x="352" y="212" width="168" height="10" rx="3"/>
+          <rect x="352" y="232" width="168" height="10" rx="3"/>
+          <rect x="352" y="252" width="168" height="10" rx="3"/>
+          <rect x="352" y="272" width="168" height="10" rx="3"/>
+          <rect x="352" y="292" width="168" height="10" rx="3"/>
+        </g>
+        <text class="flow-note" x="436" y="312" text-anchor="middle">x ∈ ℝⁿ，n 常常是几百到几万</text>
+      </svg>
+      <figcaption>三条入口，一个出口：模型永远只看见数字。</figcaption>
+    </figure>
+  </section>
+
+  <!-- ───────────────────────── roadmap ───────────────────────── -->
+  <section class="roadmap" aria-label="路线">
+    <div class="roadmap-part">
+      <p class="part-tag">离散符号</p>
+      <h2>文字</h2>
+      <ol>
+        <li>词表与编号</li>
+        <li>独热：稀疏的起点</li>
+        <li>词袋与 TF-IDF</li>
+        <li>共现与词向量</li>
+        <li>BPE 子词</li>
+      </ol>
+    </div>
+    <div class="roadmap-part">
+      <p class="part-tag">连续信号</p>
+      <h2>图像与声音</h2>
+      <ol>
+        <li>像素就是采样</li>
+        <li>Sobel 梯度</li>
+        <li>HOG 方向直方图</li>
+        <li>Canny 边缘</li>
+        <li>STFT 与 MFCC</li>
+      </ol>
+    </div>
+    <p class="roadmap-note">贯穿全篇的问题只有一个：怎样把「意思」放进一个可以被加法和梯度处理的数组里，同时别丢太多。</p>
+  </section>
+
+  <p class="part-divider"><span>原理 · 从符号到向量</span></p>
+
+  <!-- ───────────────────────── 00 ───────────────────────── -->
+  <section class="section" id="why">
+    <header class="section-head">
+      <p class="section-num">00</p>
+      <div>
+        <h2>为什么模型只吃数字</h2>
+        <p class="section-lede">因为计算机只会做加减乘除和比较。而训练一个模型，需要对「输入」求导。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>「猫」这个字本身没有大小，也没有方向。你没法对它做 <code>0.3 × 猫 + 0.7 × 狗</code>，更没法问「猫」对损失函数的偏导是多少。所以第一步总是同一个动作：给每个对象分配一个（或一组）数。</p>
+        <p>最直接的办法是编号：猫 = 1，狗 = 2。可是编号是任意的，而且数字大小会凭空造出关系 —— 2 比 1 大，不代表狗比猫「大」。于是更常用的做法是给每个对象一个固定长度的向量，所有位置都可以是小数，模型再自己决定怎么用这些位置。</p>
+        <p>这就是本页反复出现的三件事：<b>离散化</b>（把连续世界切成单位）、<b>编码</b>（把单位映射成数）、<b>降维或变换</b>（把太长太稀的数压成能用的向量）。三者的取舍不一样，但目标相同：保留对任务有用的信息，丢掉其余。</p>
+        <p class="side-note">一个必须先说清的边界：把数据变成数字，并不等于模型「理解」了它。向量只是让计算成为可能，意义仍然来自数据分布和训练目标。</p>
+      </div>
+
+      <figure class="card figure-card">
+        <p class="mini-label">同一张 64×64 灰度图 · <b>4096 个整数</b></p>
+        <canvas id="reprCanvas" height="260" aria-label="64×64 灰度图，右侧是其中 8×8 个像素的数值"></canvas>
+        <p class="caption">左边是程序生成的 64×64 字形，右边取它在第 24–31 行、第 20–27 列的 8×8 个像素，把 0–255 的灰度值原样打印出来。图像进入模型时，就是这些整数（通常再除以 255）。</p>
+      </figure>
+    </div>
+
+    <div class="grid grid-2 section-gap">
+      <div class="card">
+        <p class="mini-label">三条路线</p>
+        <table class="table">
+          <thead><tr><th>做法</th><th>例子</th><th>代价</th></tr></thead>
+          <tbody>
+            <tr><td>符号 / 编号</td><td>词表 id、one-hot</td><td>维度等于词表；任意两项距离相同</td></tr>
+            <tr><td>稠密向量</td><td>词向量、图像嵌入</td><td>需要训练；每一维的含义不直观</td></tr>
+            <tr><td>端到端学习</td><td>CNN、ViT、音频编码器</td><td>数据与算力；可解释性下降</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <p class="mini-label">两种特征来源</p>
+        <table class="table">
+          <thead><tr><th></th><th>手工特征</th><th>学习特征</th></tr></thead>
+          <tbody>
+            <tr><td>谁决定</td><td>人</td><td>训练目标</td></tr>
+            <tr><td>典型</td><td>HOG、MFCC、TF-IDF</td><td>卷积核、注意力权重</td></tr>
+            <tr><td>数据量</td><td>小也能用</td><td>通常要更多</td></tr>
+            <tr><td>可解释</td><td>较强</td><td>较弱</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 01 ───────────────────────── -->
+  <section class="section" id="onehot">
+    <header class="section-head">
+      <p class="section-num">01</p>
+      <div>
+        <h2>一个词：先编号，再独热</h2>
+        <p class="section-lede">词表给每个 token 一个整数。独热向量把整数变成一个只有一位是 1 的数组 —— 能用，但极其浪费。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>假设词表有 <code>|V| = 556</code> 项（本页 BPE 词表的真实大小）。「数据」被分到编号 546，那么它的独热向量长 556，第 546 位是 1，其余 555 位是 0。</p>
+        <pre class="formula">x_i = 1  (i = id)
+x_i = 0  (i ≠ id)
+
+‖x‖₁ = 1,  ‖x‖₂ = 1
+cos(x_a, x_b) = 0   （a ≠ b）</pre>
+        <p>这个表示的优点是绝对不会混淆，缺点是信息密度极低：存储要 556 份空间，却只有 1 份有用；而且任意两个词的余弦相似度都是 0，模型无法从「猫」和「狗」的向量距离里看出它们都是动物。</p>
+        <p>它仍然是理解嵌入的起点：后面会把这张又长又稀的表乘上一个矩阵 <code>E ∈ ℝ^{|V|×d}</code>，取出一行稠密向量。查表，其实就是独热向量乘嵌入矩阵。</p>
+        <pre class="formula">e = Eᵀ x ,  x 是独热向量
+  = E[id]   （只取出第 id 行）</pre>
+        <p class="caption">所以「嵌入层」在实现上就是一次按行索引，不需要真的做矩阵乘法。</p>
+      </div>
+
+      <div class="card demo" aria-label="分词与独热演示">
+        <div class="demo-head">
+          <span>演示 1 · 分词 → id → 独热</span>
+          <span class="demo-readout" id="tokSparsity">—</span>
+        </div>
+        <div class="seg" id="tokPresets" role="group" aria-label="选择句子"></div>
+        <p class="sentence" id="tokSentence">—</p>
+        <div class="chips" id="tokChips" aria-live="polite"></div>
+        <div class="stat-line" id="tokStats"></div>
+        <canvas id="onehotCanvas" height="120" aria-label="所选 token 的独热向量，556 个位置中只有一个亮起"></canvas>
+        <p class="caption" id="onehotCaption">点击任意 token，看它在 556 维词表里的位置。整条带子只有一格里是 1。</p>
+        <div class="fallback" id="fallbackRow"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 02 ───────────────────────── -->
+  <section class="section" id="tfidf">
+    <header class="section-head">
+      <p class="section-num">02</p>
+      <div>
+        <h2>一篇文章：词袋与 TF-IDF</h2>
+        <p class="section-lede">如果只关心「出现了哪些词」，一篇文档就是一个计数向量。TF-IDF 再给常见词降权。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>词袋模型（bag of words）把文档里每个词的出现次数写进一个长度等于词表的向量，词序完全丢弃。「图像 像素 网格」和「网格 像素 图像」得到同一个向量。粗糙，但对主题分类这类任务意外地有效。</p>
+        <p>问题是「的」「是」这类词到处都有，计数很高却几乎不携带主题信息。TF-IDF 用两件事相乘来压制它们：</p>
+        <pre class="formula">tf(t, d)  = count(t, d) / |d|
+idf(t)    = ln( (1 + N) / (1 + df(t)) ) + 1
+w(t, d)   = tf(t, d) · idf(t)</pre>
+        <p>在一个只有 5 篇文档的小语料里，「像素」出现在 2 篇中，<code>idf = ln(6/3) + 1 = 1.693</code>；「纹理」只出现在 1 篇，<code>idf = ln(6/2) + 1 = 2.099</code>。所以在 d2 里，虽然两个词各出现一次，纹理的权重更高。</p>
+        <p class="side-note">平滑项（分子的 +1、分母的 +1）避免除零，也让没见过的词有个有限值。不同实现的具体常数不一样，比较时要用同一套。</p>
+      </div>
+
+      <div class="card demo" aria-label="TF-IDF 权重演示">
+        <div class="demo-head"><span>演示 · 同一篇文档里的权重</span><span class="demo-readout" id="tfidfReadout">—</span></div>
+        <div class="seg" id="tfidfDocs" role="group" aria-label="选择文档"></div>
+        <canvas id="tfidfCanvas" height="230" aria-label="所选文档中各词的 TF-IDF 权重条形图"></canvas>
+        <p class="caption" id="tfidfCaption">条形长度是 tf-idf。切换文档：同一个词在不同文档里的 tf 不同，但 idf 是全局的。</p>
+        <div class="table-scroll">
+          <table class="table compact" id="idfTable">
+            <thead><tr><th>词</th><th>df</th><th>idf</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 03 ───────────────────────── -->
+  <section class="section" id="embedding">
+    <header class="section-head">
+      <p class="section-num">03</p>
+      <div>
+        <h2>上下文里的邻居：共现与词向量</h2>
+        <p class="section-lede">「词的意思由它的邻居决定。」把这句话变成一个矩阵，就是词向量最原始的原料。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>建立一张 V×V 的共现矩阵：在语料里，如果两个词在同一个窗口（比如前后 4 个词）内出现过，就给对应格子加一。矩阵的每一行，就是这个词「跟谁一起出现」的指纹。</p>
+        <p>word2vec 的 skip-gram 用一个更省事的办法达到类似效果：拿中心词去预测窗口里的邻居，训练完取中心词那一行的权重作为词向量。它不需要显式存下整张共现矩阵。</p>
+        <p>本页不训练神经网络。下面的演示先把矩阵算出来，再走一条等价路线：对共现矩阵取 PPMI（正点互信息，把「一起出现得比偶然更多」留下），做 SVD 取前 32 维，就得到每个词的静态向量。已有研究证明这类矩阵分解与 skip-gram 的目标高度相关，所以可以拿它做概念演示 —— 但它不是 word2vec 本身。</p>
+        <p>静态词向量一个词只有一个向量；BERT 这类模型会根据整句重新计算每个位置的向量，同一个词在不同句子里得到不同的数，这叫上下文化表示。</p>
+        <pre class="formula">PPMI(i, j) = max(0, ln( P(i,j) / (P(i)P(j)) ))
+M ≈ U Σ Vᵀ  →  e_i = U_i √Σ
+cos(a, b) = a·b / (‖a‖ ‖b‖)</pre>
+        <p class="side-note">演示语料是 29 句人工撰写的中文短句，每句都含有多个目标词，词表只有 20 个词。真实语料的共现矩阵要大几个数量级，也更嘈杂。这里只展示「原料」，不承诺聚类效果。</p>
+      </div>
+
+      <div class="card demo" aria-label="共现矩阵热图">
+        <div class="demo-head"><span>演示 4 · 20 个词的共现矩阵</span><span class="demo-readout" id="coocReadout">—</span></div>
+        <canvas id="coocCanvas" height="360" aria-label="20 个词的共现次数热图，行列按话题分组"></canvas>
+        <p class="caption">格子颜色是共现次数（暗 = 0 次，亮 = 6 次）。点一行或一个格子：高亮这一行，下面列出它最常一起出现的词。矩阵的每一行就是一个上下文向量。</p>
+        <div id="coocList" class="neighbor-list" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="part-divider"><span>文字 · 切分与合并</span></p>
+
+  <!-- ───────────────────────── 04 ───────────────────────── -->
+  <section class="section" id="bpe">
+    <header class="section-head">
+      <p class="section-num">04</p>
+      <div>
+        <h2>分词：字、词，还是子词</h2>
+        <p class="section-lede">模型看到的不是句子，是 token 序列。切得太粗会有未登录词，切得太细序列会变长。BPE 取中间。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-3 section-gap">
+      <div class="card mini-card">
+        <p class="mini-label">按词</p>
+        <h3>词表大，怕生词</h3>
+        <p>「数据」「数据库」「数据结构」各占一项，词表迅速膨胀；没见过的组合只能退回 <code>[UNK]</code>，信息直接丢失。中文还要先解决「哪里是词」。</p>
+      </div>
+      <div class="card mini-card">
+        <p class="mini-label">按字</p>
+        <h3>不会生词，序列长</h3>
+        <p>一个汉字一个 token，词表小、绝不 OOV；但「数」「据」单独看语义很弱，同样长度的句子要更多步计算，词与词的组合要模型自己学。</p>
+      </div>
+      <div class="card mini-card accent-card">
+        <p class="mini-label">按子词（BPE）</p>
+        <h3>常见整词 + 生词拆开</h3>
+        <p>从字节开始，反复合并最高频的相邻对。常见片段合成一个 token，罕见字退回字节。词表固定，任何输入都能编码。</p>
+      </div>
+    </div>
+
+    <div class="grid grid-2 section-gap">
+      <div class="prose">
+        <p>本页的 BPE 训练在 <code>scripts/bpe.py</code> 里，只有几十行。算法本身很朴素：</p>
+        <pre class="formula">1. 所有文本 → UTF-8 字节序列
+   初始词表 = 0..255（256 个字节）
+2. 重复 300 次：
+   a. 统计所有相邻 token 对的频次
+   b. 取频次最高的一对 (a, b)
+   c. 新 token id = 256 + 轮次，加入词表
+   d. 把所有 (a, b) 合并成新 id
+3. 编码时，按同样的顺序套用这张合并表</pre>
+        <p>关键在于顺序：合并表既定义了词表，也定义了编码算法。换一份合并表就是换一个分词器，必须和训练时完全一致，否则 id 全错。</p>
+        <p>中文在这里有个直观的后果：一个字通常占 3 个 UTF-8 字节，所以第一轮合并之前，「数」是 3 个 token。合并过程会先把一个字的三个字节粘起来，再把常见双字词粘起来。</p>
+        <p class="side-note">本页词表只有 556 项（256 字节 + 300 次合并），是为了能在页面上走查每一步。真实模型动辄 3 万–20 万项、几万次合并，但算法一模一样。</p>
+      </div>
+
+      <div class="card demo" aria-label="BPE 合并走查">
+        <div class="demo-head"><span>真实合并记录（前 14 步）</span><span class="demo-readout" id="mergeReadout">—</span></div>
+        <div class="table-scroll">
+          <table class="table compact" id="mergeTable">
+            <thead><tr><th>#</th><th>合并</th><th>频次</th><th>得到</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption">「合并」列的两段字节如果解不成 UTF-8，就显示十六进制，比如 <code>⟨E6⟩</code> 是「数」的第一个字节。频次是全语料里的相邻出现次数。</p>
+      </div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="demo-head">
+        <span>拖动合并步数，看同一句话怎样被越合越短</span>
+        <span class="demo-readout" id="mergeStepOut">—</span>
+      </div>
+      <div class="controls">
+        <label class="range">已应用合并 <input id="mergeSlider" type="range" min="0" max="300" step="1" value="300"><output id="mergeSliderOut">300</output></label>
+      </div>
+      <div class="chips" id="mergeChips" aria-live="polite"></div>
+      <p class="caption" id="mergeCaption">0 步时是原始字节；随着合并次数增加，相邻字节粘成字符、再粘成词。句子末尾的标点也可能被合进去 —— 这是字节级 BPE 的正常行为。</p>
+    </div>
+  </section>
+
+  <p class="part-divider"><span>图像 · 从像素到方向</span></p>
+
+  <!-- ───────────────────────── 05 ───────────────────────── -->
+  <section class="section" id="image">
+    <header class="section-head">
+      <p class="section-num">05</p>
+      <div>
+        <h2>一张图：像素、梯度、方向直方图</h2>
+        <p class="section-lede">灰度图就是一张数字表。对它求梯度，得到「哪里在变、朝哪个方向变」；把方向装进小格子，就是 HOG。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>这张 64×64 的字形有 4096 个 0–255 的整数。直接把它们排成向量也能用，但模型得自己从零学「边缘」这个概念。手工特征的做法是先把这一步做掉：</p>
+        <pre class="formula">gx = Sobel_x * I      gy = Sobel_y * I
+|g| = √(gx² + gy²)
+θ  = atan2(gy, gx) mod 180°   （只看方向，不分正负）</pre>
+        <p>方向取 0–180° 而不是 0–360°，是因为对「一条边」来说，从左到右变亮和从右到左变暗描述的是同一条边。</p>
+        <p>HOG（方向梯度直方图）把图切成 8×8 的 cell，每个 cell 内按 9 个方向桶累加梯度幅值；再让相邻 2×2 个 cell 组成 block，把 4×9 = 36 个数拼起来做 L2 归一化。block 每次滑动 1 个 cell，8×8 个 cell 就得到 7×7 = 49 个 block，共 1764 维。</p>
+        <p>为什么要归一化：整体变亮或对比度变化会让所有梯度同比例放大，L2 归一化把这个比例除掉，留下方向的相对分布。</p>
+        <p class="side-note">简化：这里每像素只投进一个方向桶（硬分桶），也没有做三线性插值、gamma 校正和颜色通道处理。教科书版 HOG 会做这些，维度与流程不变。</p>
+      </div>
+
+      <div class="card demo" aria-label="图像特征管线">
+        <div class="demo-head"><span>演示 2 · 同一条管线的四个视角</span><span class="demo-readout" id="imgReadout">—</span></div>
+        <div class="seg" id="imgModes" role="group" aria-label="选择图像表示"></div>
+        <canvas id="imgCanvas" height="340" aria-label="图像特征视图，可点击选择 cell"></canvas>
+        <p class="caption" id="imgCaption">点击任意格子查看它的 9 个方向桶。</p>
+        <div class="hist-wrap">
+          <canvas id="cellHistCanvas" height="120" aria-label="所选 cell 的 9 个方向桶直方图"></canvas>
+        </div>
+        <div class="stat-line" id="cellStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 06 ───────────────────────── -->
+  <section class="section" id="canny">
+    <header class="section-head">
+      <p class="section-num">06</p>
+      <div>
+        <h2>Canny：把「边」一步一步挑出来</h2>
+        <p class="section-lede">平滑、求梯度、细化、双阈值、滞后连接。六步之后，一张灰度图变成几百个边缘像素。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>Canny 不是一个公式，而是一条流水线。每一步都在解决上一步留下的问题：</p>
+        <pre class="formula">1. 灰度        只有一个通道
+2. 高斯平滑    5×5，σ = 1.4，压掉噪点
+3. Sobel       幅值 + 方向
+4. 非极大值抑制 沿梯度方向只留局部最大 → 单像素宽
+5. 双阈值      高阈值以上=强边，低到高之间=弱边
+6. 滞后连接    只有与强边相连的弱边才保留</pre>
+        <p>没有第 4 步，一条粗边会留下好几像素宽；没有第 6 步，弱阈值会带进大量零散噪点。两者合起来才是 Canny 与「单纯求梯度」的区别。</p>
+        <p>本页的阈值不是手调的：先取 NMS 后所有非零幅值的第 88 百分位作为高阈值 <code>1.245</code>，低阈值取它的 0.4 倍 <code>0.498</code>。换一张图，这两个数会跟着变。</p>
+        <p class="side-note">实现细节：梯度方向没有量化成 4 个桶，而是沿单位梯度向量用双线性插值取两侧邻居，斜边更不容易断。滞后连接用 8 邻域的深度优先搜索。</p>
+      </div>
+
+      <div class="card demo" aria-label="Canny 分步演示">
+        <div class="demo-head"><span>同一条边的七个中间状态</span><span class="demo-readout" id="cannyReadout">—</span></div>
+        <div class="seg" id="cannyStages" role="group" aria-label="选择 Canny 阶段"></div>
+        <canvas id="cannyCanvas" height="340" aria-label="Canny 当前阶段的图像"></canvas>
+        <p class="caption" id="cannyCaption">—</p>
+        <div class="stat-line" id="cannyStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="part-divider"><span>声音 · 从波形到倒谱</span></p>
+
+  <!-- ───────────────────────── 07 ───────────────────────── -->
+  <section class="section" id="audio">
+    <header class="section-head">
+      <p class="section-num">07</p>
+      <div>
+        <h2>一段声音：分帧、频谱、梅尔、MFCC</h2>
+        <p class="section-lede">一秒 8000 个采样点里，人耳关心的其实只有几十个频带的能量变化。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>这段声音是合成的元音 /ɑ/：基频 120 Hz，三个共振峰在 700、1150、2500 Hz 附近。它不是录音，但波形、谐波结构和共振峰都是按声学模型算出来的，足以走完整条管线。</p>
+        <p>先把 1 秒切成 122 帧（每帧 256 点 ≈ 32 ms，帧移 64 点 ≈ 8 ms），每帧乘 Hann 窗再取 FFT。窗函数的作用是让帧两端平滑衰减，减少「突然截断」造成的频谱泄漏。得到的 129 个频点，频率间隔 31.25 Hz。</p>
+        <pre class="formula">帧长 256 / 8 kHz = 32 ms
+帧移  64 / 8 kHz = 8 ms
+帧数 (8000 - 256) / 64 + 1 = 122
+频点 256 / 2 + 1 = 129</pre>
+        <p>接着把 129 个线性频点压成 40 个梅尔频带。梅尔刻度模仿人耳：低频分辨得细，高频分辨得粗。每个滤波器是一个三角形，中心频率在梅尔刻度上等距。然后取对数，把乘性的音量变成加性的偏移。</p>
+        <p>最后一步 DCT（离散余弦变换）把 40 个相邻频带的能量重新组合成 13 个系数，低频的「包络形状」集中在前几维，这就是 MFCC。第 0 个系数基本是总能量，很多任务会把它丢掉。</p>
+        <p class="side-note">简化：单声道、8 kHz、合成元音、40 个梅尔滤波器、13 维 MFCC。真实语音识别常用 16 kHz、25 ms 帧长、80 个梅尔滤波器，流程完全一致。</p>
+      </div>
+
+      <div class="card demo" aria-label="音频特征管线">
+        <div class="demo-head"><span>演示 3 · 一秒声音的四种视图</span><span class="demo-readout" id="audioReadout">—</span></div>
+        <div class="seg" id="audioViews" role="group" aria-label="选择音频视图"></div>
+        <canvas id="audioCanvas" height="280" aria-label="波形、频谱、梅尔频谱或 MFCC 热图，可点击选择时间帧"></canvas>
+        <p class="caption" id="audioCaption">点击热图上的任意一列，查看该帧的 40 个梅尔值和 13 个 MFCC。</p>
+        <div class="grid grid-2 mini-grid">
+          <div>
+            <p class="mini-label">该帧 · 40 个梅尔频带 (dB)</p>
+            <canvas id="melBars" height="120" aria-label="所选帧的 40 个梅尔频带能量"></canvas>
+          </div>
+          <div>
+            <p class="mini-label">该帧 · 13 个 MFCC</p>
+            <canvas id="mfccBars" height="120" aria-label="所选帧的 13 个倒谱系数"></canvas>
+          </div>
+        </div>
+        <div class="stat-line" id="audioStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 08 ───────────────────────── -->
+  <section class="section" id="tokens">
+    <header class="section-head">
+      <p class="section-num">08</p>
+      <div>
+        <h2>一切皆 token</h2>
+        <p class="section-lede">文字切成子词，图像切成 patch，声音切成帧或码本索引，视频加一维时间，动作切成分段。单位不同，接口相同。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>Vision Transformer 把 224×224 的图切成 16×16 的 patch，得到 14×14 = 196 个 patch。每个 patch 展平成 768 个数，乘一个投影矩阵变成 768 维向量，再加上位置编码 —— 于是图像和句子在架构眼里是同一种东西：一串向量。</p>
+        <p>声音也可以离散化。神经音频编码器（如 EnCodec 一类）用残差向量量化把每帧的声学特征映射到码本里的整数索引，每秒几十到几百个 token；把这些索引当词表，就能用语言模型建模音频。</p>
+        <p>视频是「帧序列 + 空间」，动作是「关节轨迹 + 时间」。机器人策略常把连续动作按维度分箱，得到离散动作 token，于是「看图 → 出动作」也变成序列预测。</p>
+        <p class="side-note">不是所有模态都适合粗暴离散化。高保真音频、精细连续控制里，量化误差会直接变成听得见、摸得着的损失；这时常用连续潜变量或更细的码本。token 化是一种接口选择，不是唯一答案。</p>
+      </div>
+
+      <figure class="card figure-card">
+        <p class="mini-label">同一张图，两种切法</p>
+        <canvas id="patchCanvas" height="300" aria-label="字形上叠加 16×16 像素的 patch 网格与编号"></canvas>
+        <p class="caption">16×16 的 patch 在 64×64 图上得到 4×4 = 16 个 token；同样的规则用在 224×224 上就是 196 个。每个 patch 内部仍是 256 个像素值，只是被展平后投影。</p>
+      </figure>
+    </div>
+
+    <div class="card section-gap">
+      <p class="mini-label">模态 → 单位 → 量级</p>
+      <div class="table-scroll">
+        <table class="table">
+          <thead>
+            <tr><th>模态</th><th>切分单位</th><th>典型维度 / 速率</th><th>一秒或一张的具体数</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>文本</td><td>子词 token</td><td>词表 3.2 万–20 万</td><td>一句 20 字 ≈ 10–20 个 token</td></tr>
+            <tr><td>图像</td><td>像素 × 通道</td><td>224×224×3</td><td>150,528 个数</td></tr>
+            <tr><td>图像（ViT）</td><td>16×16 patch</td><td>196 个 token</td><td>每个 token 768 维</td></tr>
+            <tr><td>声音（波形）</td><td>采样点</td><td>16 kHz</td><td>16,000 个数 / 秒</td></tr>
+            <tr><td>声音（特征）</td><td>帧 × 频带</td><td>25 ms 帧 / 10 ms 移</td><td>100 帧 × 40 梅尔 / 秒</td></tr>
+            <tr><td>声音（码本）</td><td>量化索引</td><td>约 50–75 帧 / 秒</td><td>每秒几十到几百 token</td></tr>
+            <tr><td>视频</td><td>帧 × patch</td><td>16 帧 × 196 patch</td><td>3,136 个 token / 片段</td></tr>
+            <tr><td>动作</td><td>关节向量 / 分箱</td><td>7–30 维</td><td>按控制频率 10–100 Hz</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">量级只用于建立直觉：具体模型的词表、帧率、patch 大小和码本大小差别很大。关键是每一行都遵循同一个模式 —— 切分、编号、查表成向量。</p>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 09 ───────────────────────── -->
+  <section class="section" id="tradeoffs">
+    <header class="section-head">
+      <p class="section-num">09</p>
+      <div>
+        <h2>手工特征，还是让模型自己学</h2>
+        <p class="section-lede">HOG 和 MFCC 是人把「什么重要」写进输入；CNN 把这一步变成可训练的参数。两者不是新旧替代，而是不同的取舍。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="prose">
+        <p>手工特征的价值在于先验。HOG 假定「边缘方向分布」对识别有用，MFCC 假定「人耳的频率分辨率」值得模仿。这些假定省掉了大量数据，也让输入维度从 4096 降到 1764 或 13×122。</p>
+        <p>但先验也可能是错的。如果任务关心的是颜色纹理，而管线第一步就转成灰度，信息已经没了 —— 后面再大的模型也补不回来。端到端学习的吸引力正在这里：让损失函数决定保留什么。</p>
+        <p>代价是数据。小样本、可解释性要求高、算力受限的场景里，手工特征仍然是合理甚至更好的选择。今天很多音频前端依然先算 mel 频谱，很多嵌入式视觉依然跑 HOG。</p>
+        <p>还有一个常被忽略的事实：分词器、patch 大小、帧长、量化码本，全都是人选的。所谓「端到端」，只是把手工设计从特征挪到了接口。</p>
+      </div>
+
+      <div class="card">
+        <p class="mini-label">三个判断表示好坏的问题</p>
+        <ol class="criteria">
+          <li><b>保信息吗？</b>下游需要的东西还在不在。灰度化丢掉颜色，就是一次不可逆的取舍。</li>
+          <li><b>好学吗？</b>同样的信息，排成什么形状更容易被线性模型或梯度下降利用。归一化、去相关（DCT）都在服务这一点。</li>
+          <li><b>算得起吗？</b>1764 维 HOG 比 150,528 维原始像素便宜两个数量级，这在实时系统里是决定性的。</li>
+        </ol>
+        <pre class="formula">好的表示 ≈ 保信息 × 好学 × 算得起
+三者通常互相拉扯，没有免费的最优</pre>
+        <p class="caption">这三条不构成定理，只是一把检查清单：每次看到一条「预处理」管线，都可以问它牺牲了哪一项、换来了哪一项。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── 10 ───────────────────────── -->
+  <section class="section" id="summary">
+    <header class="section-head">
+      <p class="section-num">10</p>
+      <div>
+        <h2>小结</h2>
+        <p class="section-lede">把所有步骤压成一张可以带走的清单。</p>
+      </div>
+    </header>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <p class="mini-label">五条主线</p>
+        <ul class="takeaways">
+          <li><b>离散化先于编码。</b>像素、采样点、token 都是把连续世界切成单位；单位的大小本身就是设计决策。</li>
+          <li><b>独热是起点，不是终点。</b>它保证不混淆，但维度等于词表、任意两项正交；嵌入层就是「独热 × 矩阵」的查表实现。</li>
+          <li><b>词袋丢顺序，TF-IDF 压常见词。</b>简单、可解释，至今仍是文本基线。</li>
+          <li><b>手工特征是压缩过的先验。</b>HOG 用 1764 维描述方向分布，MFCC 用 13 维描述频谱包络；省数据，但可能丢信息。</li>
+          <li><b>token 化统一了接口。</b>文本、图像、音频、视频、动作都能变成「整数 → 查表 → 向量」，架构因此可以共用。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <p class="mini-label">四个必须记住的数</p>
+        <div class="num-grid">
+          <div><b>556</b><span>本页 BPE 词表：256 字节 + 300 次合并</span></div>
+          <div><b>1764</b><span>64×64 图的 HOG 维度：49 block × 36</span></div>
+          <div><b>122 × 13</b><span>1 秒 8 kHz 声音的 MFCC 矩阵</span></div>
+          <div><b>196</b><span>224×224 图切成 16×16 patch 的 token 数</span></div>
+        </div>
+        <p class="side-note">本页所有图、频谱和直方图都由 <code>scripts/build_data.py</code> 用 NumPy 算出，量化后写进 <code>web/data.js</code>；页面不联网、不加载外部图片。</p>
+      </div>
+    </div>
+
+    <div class="card section-gap">
+      <p class="mini-label">已知的简化与边界</p>
+      <ul class="limits">
+        <li>BPE 词表只有 556 项，语料是本页的 50 行技术短文；真实分词器的规模大两三个数量级，行为一致但数字不可直接比较。</li>
+        <li>HOG 用硬分桶、无插值；Canny 阈值取分位数而非固定值；两者都是可复现的教学实现，不是 OpenCV 的逐位复刻。</li>
+        <li>音频是合成元音，不是录音；共振峰位置来自设定，不是从真实语音估计的。</li>
+        <li>共现矩阵来自 29 句人工撰写的短句，只展示词向量的原料，没有训练 word2vec；真实语料的矩阵大几个数量级，也更嘈杂。</li>
+        <li>表格里的量级（词表大小、帧率、码本速率）用于建立直觉，具体模型差异很大。</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div>
+      <p class="footer-title">DeconstruX · data-to-numbers</p>
+      <p>从零实现，不调用框架。图表数据由脚本生成并随仓库提交。</p>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/DeconstruX/data-to-numbers">GitHub ↗</a>
+      <a href="https://github.com/DeconstruX/data-to-numbers/blob/main/LICENSE">MIT License</a>
+    </div>
+  </footer>
+
+</main>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
